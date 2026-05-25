@@ -1,0 +1,304 @@
+{
+  "info": {
+    "name": "Car Rental API",
+    "description": "Collection for the Car Rental API with Rewards System challenge.\n\n## Setup\n1. Run `bash setup.sh` to create venv, install deps, and load sample data\n2. Run `python manage.py runserver` to start the server\n3. Import this collection into your API client\n\n## Sample Data\n5 cars are pre-loaded by init_data.py:\n- id=1: Toyota Corolla (R$50/day)\n- id=2: Honda Civic (R$55/day)\n- id=3: Ford Mustang (R$100/day)\n- id=4: Tesla Model 3 (R$120/day)\n- id=5: BMW X5 (R$150/day)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Rentals",
+      "item": [
+        {
+          "name": "Welcome",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/",
+              "host": ["{{base_url}}"],
+              "path": ["api", ""]
+            }
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"message\": \"Welcome to Car Rental API\"}"
+            }
+          ]
+        },
+        {
+          "name": "List Cars",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/cars/",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cars", ""]
+            }
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"cars\": [{\"id\": 1, \"brand\": \"Toyota\", \"model\": \"Corolla\", \"year\": 2020, \"daily_rate\": \"50.00\", \"available\": true}, {\"id\": 2, \"brand\": \"Honda\", \"model\": \"Civic\", \"year\": 2021, \"daily_rate\": \"55.00\", \"available\": true}, {\"id\": 3, \"brand\": \"Ford\", \"model\": \"Mustang\", \"year\": 2022, \"daily_rate\": \"100.00\", \"available\": true}, {\"id\": 4, \"brand\": \"Tesla\", \"model\": \"Model 3\", \"year\": 2023, \"daily_rate\": \"120.00\", \"available\": true}, {\"id\": 5, \"brand\": \"BMW\", \"model\": \"X5\", \"year\": 2021, \"daily_rate\": \"150.00\", \"available\": true}]}"
+            }
+          ]
+        },
+        {
+          "name": "Get Car Detail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/cars/1/",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cars", "1", ""]
+            }
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"id\": 1, \"brand\": \"Toyota\", \"model\": \"Corolla\", \"year\": 2020, \"daily_rate\": \"50.00\", \"available\": true, \"created_at\": \"2026-05-25T00:00:00Z\", \"updated_at\": \"2026-05-25T00:00:00Z\"}"
+            },
+            {
+              "name": "Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "body": "{\"error\": \"Car not found\"}"
+            }
+          ]
+        },
+        {
+          "name": "Create Rental",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"car_id\": 1,\n  \"customer_name\": \"Joao\",\n  \"customer_email\": \"joao@email.com\",\n  \"days\": 5\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/rentals/create/",
+              "host": ["{{base_url}}"],
+              "path": ["api", "rentals", "create", ""]
+            }
+          },
+          "response": [
+            {
+              "name": "Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\"id\": 1, \"car\": 1, \"customer_name\": \"Joao\", \"customer_email\": \"joao@email.com\", \"start_date\": \"2026-05-25T00:00:00Z\", \"end_date\": \"2026-05-30T00:00:00Z\", \"total_cost\": \"237.50\", \"returned\": false, \"actual_return_date\": null, \"late_fee\": null, \"created_at\": \"2026-05-25T00:00:00Z\", \"updated_at\": \"2026-05-25T00:00:00Z\"}"
+            },
+            {
+              "name": "Missing Fields",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\"car_id\": [\"This field is required.\"]}"
+            }
+          ]
+        },
+        {
+          "name": "List Rentals",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/rentals/",
+              "host": ["{{base_url}}"],
+              "path": ["api", "rentals", ""]
+            }
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"rentals\": [{\"id\": 1, \"car\": 1, \"customer_name\": \"Joao\", \"customer_email\": \"joao@email.com\", \"total_cost\": \"237.50\", \"returned\": false}]}"
+            }
+          ]
+        },
+        {
+          "name": "Return Rental",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/rentals/1/return/",
+              "host": ["{{base_url}}"],
+              "path": ["api", "rentals", "1", "return", ""]
+            }
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"message\": \"Car returned successfully\", \"rental\": {\"id\": 1, \"car\": 1, \"customer_name\": \"Joao\", \"customer_email\": \"joao@email.com\", \"total_cost\": \"237.50\", \"returned\": true, \"actual_return_date\": \"2026-05-25T00:00:00Z\", \"late_fee\": null}}"
+            },
+            {
+              "name": "Already Returned",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\"error\": \"Car already returned\"}"
+            },
+            {
+              "name": "Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "body": "{\"error\": \"Rental not found\"}"
+            }
+          ]
+        },
+        {
+          "name": "Customer Rentals",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/rentals/customer/joao@email.com/",
+              "host": ["{{base_url}}"],
+              "path": ["api", "rentals", "customer", "joao@email.com", ""]
+            }
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"rentals\": [{\"id\": 1, \"car\": 1, \"customer_name\": \"Joao\", \"customer_email\": \"joao@email.com\", \"total_cost\": \"237.50\", \"returned\": true}]}"
+            }
+          ]
+        },
+        {
+          "name": "Stats",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/stats/",
+              "host": ["{{base_url}}"],
+              "path": ["api", "stats", ""]
+            }
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"total_rentals\": 1, \"active_rentals\": 0, \"available_cars\": 4, \"total_cars\": 5, \"total_revenue\": 237.5}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rewards",
+      "item": [
+        {
+          "name": "Customer Rewards Balance",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/rewards/customer/joao@email.com/",
+              "host": ["{{base_url}}"],
+              "path": ["api", "rewards", "customer", "joao@email.com", ""]
+            }
+          },
+          "response": [
+            {
+              "name": "Success (Existing)",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"customer_email\": \"joao@email.com\", \"total_points\": 75, \"tier\": \"bronze\", \"points_to_next_tier\": 425, \"lifetime_points_earned\": 75, \"lifetime_points_redeemed\": 0}"
+            },
+            {
+              "name": "Success (New Customer)",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"customer_email\": \"novo@email.com\", \"total_points\": 0, \"tier\": \"bronze\", \"points_to_next_tier\": 500, \"lifetime_points_earned\": 0, \"lifetime_points_redeemed\": 0}"
+            }
+          ]
+        },
+        {
+          "name": "Customer Rewards History",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/rewards/customer/joao@email.com/history/",
+              "host": ["{{base_url}}"],
+              "path": ["api", "rewards", "customer", "joao@email.com", "history", ""]
+            },
+            "description": "Optional query params: ?type=earned&order=asc&page=1&page_size=10"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"customer_email\": \"joao@email.com\", \"total_count\": 1, \"page\": 1, \"page_size\": 10, \"transactions\": [{\"id\": 1, \"type\": \"earned\", \"points\": 75, \"reason\": \"Locacao #1 - 5 dias com devolucao pontual\", \"rental_id\": 1, \"timestamp\": \"2026-05-25T00:00:00Z\"}]}"
+            }
+          ]
+        },
+        {
+          "name": "Redeem Points",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_email\": \"joao@email.com\",\n  \"rental_id\": 1,\n  \"points_to_redeem\": 100\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/rewards/apply/",
+              "host": ["{{base_url}}"],
+              "path": ["api", "rewards", "apply", ""]
+            }
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"message\": \"Pontos resgatados com sucesso.\", \"discount_applied\": 50.0, \"points_redeemed\": 100, \"rental_id\": 1, \"transaction_id\": 2}"
+            },
+            {
+              "name": "Insufficient Points",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\"error\": \"Pontos insuficientes. Voce tem 75 pontos para resgatar.\"}"
+            },
+            {
+              "name": "Below Minimum",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\"error\": \"O resgate minimo e de 100 pontos.\"}"
+            },
+            {
+              "name": "Customer Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "body": "{\"error\": \"Conta de recompensas nao encontrada para o e-mail informado.\"}"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    }
+  ]
+}
