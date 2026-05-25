@@ -1,5 +1,9 @@
 from decimal import Decimal
 
+from django.db import transaction
+
+from rewards.models import CustomerRewardAccount, RewardTransaction
+
 
 class RewardCalculatorService:
     BASE_POINTS_PER_DAY = 10
@@ -32,3 +36,45 @@ class RewardCalculatorService:
         if rental_days >= 7:
             return cls.BONUS_SEVEN_DAYS
         return 0
+
+
+class RewardLedgerService:
+    @classmethod
+    def grant_points_for_rental_return(cls, rental):
+        rental_days = max((rental.end_date - rental.start_date).days, 1)
+        returned_on_time = rental.actual_return_date <= rental.end_date
+        earned_points = RewardCalculatorService.calculate_earned_points(
+            daily_rate=rental.car.daily_rate,
+            rental_days=rental_days,
+            returned_on_time=returned_on_time,
+        )
+
+        with transaction.atomic():
+            account, _ = CustomerRewardAccount.objects.select_for_update().get_or_create(
+                customer_email=rental.customer_email
+            )
+
+            existing_transaction = RewardTransaction.objects.filter(
+                account=account,
+                rental=rental,
+                transaction_type=RewardTransaction.Type.EARNED,
+            ).first()
+            if existing_transaction is not None:
+                return existing_transaction, False
+
+            earned_transaction = RewardTransaction.objects.create(
+                account=account,
+                rental=rental,
+                transaction_type=RewardTransaction.Type.EARNED,
+                points=earned_points,
+                reason=(
+                    f"Locacao #{rental.id} - {rental_days} dias "
+                    f"com devolucao {'pontual' if returned_on_time else 'atrasada'}"
+                ),
+            )
+
+            account.total_points += earned_points
+            account.lifetime_points_earned += earned_points
+            account.save(update_fields=["total_points", "lifetime_points_earned", "updated_at"])
+
+            return earned_transaction, True

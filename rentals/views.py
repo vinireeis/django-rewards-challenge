@@ -1,6 +1,7 @@
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from django.db import transaction
 from django.utils import timezone
 from datetime import timedelta
 from decimal import Decimal
@@ -8,6 +9,7 @@ from decimal import Decimal
 from .models import Car, Rental
 from .serializers import CarSerializer, RentalSerializer, RentalCreateSerializer
 from . import database
+from rewards.services import RewardLedgerService
 
 
 @api_view(['GET'])
@@ -95,24 +97,27 @@ def return_rental(request, rental_id):
     if rental.returned == True:
         return Response({"error": "Car already returned"}, status=status.HTTP_400_BAD_REQUEST)
     
-    # Marcar como retornado
-    rental.returned = True
-    rental.actual_return_date = timezone.now()
-    
-    # Calcular multas de atraso
-    if rental.actual_return_date > rental.end_date:
-        late_days = (rental.actual_return_date - rental.end_date).days
+    with transaction.atomic():
+        # Marcar como retornado
+        rental.returned = True
+        rental.actual_return_date = timezone.now()
+
+        # Calcular multas de atraso
+        if rental.actual_return_date > rental.end_date:
+            late_days = (rental.actual_return_date - rental.end_date).days
+            car = rental.car
+            late_fee = float(car.daily_rate) * late_days * 1.5
+            rental.late_fee = Decimal(str(late_fee))
+            rental.total_cost = rental.total_cost + rental.late_fee
+
+        database.update_rental(rental)
+
+        # Marcar carro como disponível
         car = rental.car
-        late_fee = float(car.daily_rate) * late_days * 1.5
-        rental.late_fee = Decimal(str(late_fee))
-        rental.total_cost = rental.total_cost + rental.late_fee
-    
-    database.update_rental(rental)
-    
-    # Marcar carro como disponível
-    car = rental.car
-    car.available = True
-    database.update_car(car)
+        car.available = True
+        database.update_car(car)
+
+        RewardLedgerService.grant_points_for_rental_return(rental)
     
     serializer = RentalSerializer(rental)
     return Response({
