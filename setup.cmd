@@ -56,9 +56,8 @@ echo Para iniciar o servidor, execute:
 echo   python manage.py runserver
 echo.
 echo Para executar testes:
-echo   python manage.py test rentals
-echo   # ou
 echo   pytest
+
 echo.
 echo API estara disponivel em: http://localhost:8000/api/
 echo Admin panel em: http://localhost:8000/admin/

@@ -46,7 +46,7 @@ echo "Loading sample data..."
 python3 manage.py shell < init_data.py
 
 echo "Verifying setup with tests..."
-venv/bin/python manage.py test --verbosity=0 2>/dev/null && echo "All tests passing!" || echo "Warning: some tests failed. Run 'python manage.py test' for details."
+venv/bin/pytest --quiet && echo "All tests passing!" || echo "Warning: some tests failed. Run 'pytest' for details."
 
 echo ""
 echo "Setup complete!"
@@ -55,11 +55,9 @@ echo "To start the server:"
 echo "  python manage.py runserver"
 echo ""
 echo "To run tests:"
-echo "  python manage.py test rentals"
-echo "  # or"
 echo "  pytest"
 echo ""
 echo "API available at: http://localhost:8000/api/"
 echo "Admin panel at: http://localhost:8000/admin/"
-echo ""
 
+echo ""

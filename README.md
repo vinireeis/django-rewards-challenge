@@ -57,6 +57,7 @@ A API estará disponível em `http://localhost:8000/api/`
 - `GET /api/stats/` - Obter estatísticas de locações
 - `GET /api/rewards/customer/{email}/` - Obter saldo de recompensas do cliente
 - `GET /api/rewards/customer/{email}/history/` - Obter histórico de transações de recompensas do cliente
+- `GET /api/rewards/customer/{email}/history/export/` - Exportar histórico de transações de recompensas em CSV
 - `POST /api/rewards/redemptions/` - Resgatar pontos para desconto em locação
 
 ### Painel Admin
@@ -65,14 +66,10 @@ Acesse o painel admin do Django em `http://localhost:8000/admin/`
 
 ## Executando Testes
 
-Da raiz do projeto:
-```bash
-python manage.py test rentals rewards
-```
-
-Ou com pytest:
+Da raiz do projeto, execute:
 ```bash
 pytest
+
 ```
 
 Com Docker:

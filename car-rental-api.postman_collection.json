@@ -245,6 +245,36 @@
           ]
         },
         {
+          "name": "Export Customer Rewards History",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/rewards/customer/joao@email.com/history/export/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "rewards",
+                "customer",
+                "joao@email.com",
+                "history",
+                "export",
+                ""
+              ]
+            },
+            "description": "Export customer rewards history to CSV format"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "body": "ID,Tipo,Pontos,Motivo,ID Locacao,Data\n1,earned,75,Locacao #1,1,2026-05-25T00:00:00Z"
+            }
+          ]
+        },
+        {
           "name": "Redeem Points",
           "request": {
             "method": "POST",
