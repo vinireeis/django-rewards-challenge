@@ -94,3 +94,27 @@ class TestRewardsModels(TestCase):
 
         with self.assertRaises(ProtectedError):
             self.rental.delete()
+
+    def test_model_str_methods(self):
+        account = CustomerRewardAccount.objects.create(
+            customer_email="joao@example.com",
+            total_points=350,
+        )
+        transaction = RewardTransaction.objects.create(
+            account=account,
+            rental=self.rental,
+            transaction_type=RewardTransaction.Type.EARNED,
+            points=100,
+            reason="Locacao #1",
+        )
+
+        self.assertEqual(str(account), "joao@example.com (350)")
+        self.assertEqual(str(transaction), "joao@example.com earned 100")
+
+    def test_points_to_next_tier_for_gold_returns_zero(self):
+        account = CustomerRewardAccount.objects.create(
+            customer_email="joao@example.com",
+            tier=CustomerRewardAccount.Tier.GOLD,
+            lifetime_points_earned=1200,
+        )
+        self.assertEqual(account.points_to_next_tier, 0)

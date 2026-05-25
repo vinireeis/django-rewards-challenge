@@ -38,7 +38,7 @@ class TestRewardsRedemption(TestCase):
         )
 
     def test_redemption_fails_for_non_existent_customer(self):
-        response = self.client.post("/api/rewards/apply/", {
+        response = self.client.post("/api/rewards/redemptions/", {
             "rental_id": self.rental.id,
             "customer_email": "naoexiste@example.com",
             "points_to_redeem": 100
@@ -46,7 +46,7 @@ class TestRewardsRedemption(TestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_redemption_fails_for_non_existent_rental(self):
-        response = self.client.post("/api/rewards/apply/", {
+        response = self.client.post("/api/rewards/redemptions/", {
             "rental_id": 9999,
             "customer_email": "joao@example.com",
             "points_to_redeem": 100
@@ -63,7 +63,7 @@ class TestRewardsRedemption(TestCase):
             total_cost=Decimal("3000.00"),
             returned=False,
         )
-        response = self.client.post("/api/rewards/apply/", {
+        response = self.client.post("/api/rewards/redemptions/", {
             "rental_id": other_rental.id,
             "customer_email": "joao@example.com",
             "points_to_redeem": 100
@@ -72,7 +72,7 @@ class TestRewardsRedemption(TestCase):
         self.assertIn("error", response.data)
 
     def test_redemption_fails_for_less_than_minimum_points(self):
-        response = self.client.post("/api/rewards/apply/", {
+        response = self.client.post("/api/rewards/redemptions/", {
             "rental_id": self.rental.id,
             "customer_email": "joao@example.com",
             "points_to_redeem": 50
@@ -81,7 +81,7 @@ class TestRewardsRedemption(TestCase):
         self.assertIn("error", response.data)
 
     def test_redemption_fails_for_non_multiple_of_100(self):
-        response = self.client.post("/api/rewards/apply/", {
+        response = self.client.post("/api/rewards/redemptions/", {
             "rental_id": self.rental.id,
             "customer_email": "joao@example.com",
             "points_to_redeem": 150
@@ -90,7 +90,7 @@ class TestRewardsRedemption(TestCase):
         self.assertIn("error", response.data)
 
     def test_redemption_fails_due_to_insufficient_points(self):
-        response = self.client.post("/api/rewards/apply/", {
+        response = self.client.post("/api/rewards/redemptions/", {
             "rental_id": self.rental.id,
             "customer_email": "joao@example.com",
             "points_to_redeem": 400
@@ -99,13 +99,13 @@ class TestRewardsRedemption(TestCase):
         self.assertIn("error", response.data)
 
     def test_redemption_succeeds_and_updates_account_and_ledger(self):
-        response = self.client.post("/api/rewards/apply/", {
+        response = self.client.post("/api/rewards/redemptions/", {
             "rental_id": self.rental.id,
             "customer_email": "joao@example.com",
             "points_to_redeem": 200
         }, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        
+
         # O desconto aplicado deve ser 200 pontos = R$ 100.00
         self.assertEqual(float(response.data["discount_applied"]), 100.0)
         self.assertEqual(response.data["points_redeemed"], 200)
@@ -123,3 +123,45 @@ class TestRewardsRedemption(TestCase):
         )
         self.assertEqual(tx.points, -200)
         self.assertEqual(tx.reason, f"Desconto na locacao #{self.rental.id}")
+
+    def test_redemption_fails_with_empty_body(self):
+        """Corpo vazio da requisicao deve retornar 400 com erros de validacao."""
+        response = self.client.post(
+            "/api/rewards/redemptions/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_redemption_fails_with_zero_points(self):
+        """Resgate de 0 pontos deve ser rejeitado (minimo 100)."""
+        response = self.client.post("/api/rewards/redemptions/", {
+            "rental_id": self.rental.id,
+            "customer_email": "joao@example.com",
+            "points_to_redeem": 0,
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_redemption_fails_with_negative_points(self):
+        """Resgate de pontos negativos deve ser rejeitado."""
+        response = self.client.post("/api/rewards/redemptions/", {
+            "rental_id": self.rental.id,
+            "customer_email": "joao@example.com",
+            "points_to_redeem": -100,
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_redemption_fails_without_rental_id(self):
+        """Ausencia de rental_id deve retornar 400."""
+        response = self.client.post("/api/rewards/redemptions/", {
+            "customer_email": "joao@example.com",
+            "points_to_redeem": 100,
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_redemption_fails_with_invalid_email(self):
+        """E-mail invalido deve ser rejeitado pelo serializer."""
+        response = self.client.post("/api/rewards/redemptions/", {
+            "rental_id": self.rental.id,
+            "customer_email": "nao-e-email",
+            "points_to_redeem": 100,
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

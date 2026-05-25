@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from rentals.models import Car, Rental
 from rewards.models import CustomerRewardAccount, RewardTransaction
+from rewards.services import RewardLedgerService
 
 
 @override_settings(DEBUG=False, DEBUG_PROPAGATE_EXCEPTIONS=True)
@@ -75,13 +76,13 @@ class TestCustomerRewardsAPI(TestCase):
             points=-100,
             reason="Desconto na locação #124",
         )
-        
+
         response = self.client.get("/api/rewards/customer/joao@example.com/history/")
-        
+
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["customer_email"], "joao@example.com")
         self.assertEqual(len(response.data["transactions"]), 2)
-        
+
         # A ordenação padrão deve ser a mais recente primeiro (tx2 depois tx1)
         t_first = response.data["transactions"][0]
         self.assertEqual(t_first["id"], tx2.id)
@@ -90,7 +91,7 @@ class TestCustomerRewardsAPI(TestCase):
         self.assertEqual(t_first["reason"], "Desconto na locação #124")
         self.assertIsNone(t_first["rental_id"])
         self.assertIn("timestamp", t_first)
-        
+
         t_second = response.data["transactions"][1]
         self.assertEqual(t_second["id"], tx1.id)
         self.assertEqual(t_second["type"], "earned")
@@ -124,10 +125,9 @@ class TestCustomerRewardsAPI(TestCase):
             returned=True,
             actual_return_date=now + timedelta(days=20),
         )
-        
-        from rewards.services import RewardLedgerService
+
         RewardLedgerService.grant_points_for_rental_return(rental_silver)
-        
+
         account.refresh_from_db()
         self.assertEqual(account.total_points, 575)
         self.assertEqual(account.lifetime_points_earned, 575)
@@ -145,8 +145,110 @@ class TestCustomerRewardsAPI(TestCase):
             actual_return_date=now + timedelta(days=20),
         )
         RewardLedgerService.grant_points_for_rental_return(rental_gold)
-        
+
         account.refresh_from_db()
         self.assertEqual(account.total_points, 1293)
         self.assertEqual(account.tier, CustomerRewardAccount.Tier.GOLD)
 
+    def test_history_filters_by_transaction_type(self):
+        """Filtro ?type=earned retorna apenas transacoes de ganho."""
+        RewardTransaction.objects.create(
+            account=self.account,
+            rental=self.rental,
+            transaction_type=RewardTransaction.Type.EARNED,
+            points=75,
+            reason="Earned tx",
+        )
+        RewardTransaction.objects.create(
+            account=self.account,
+            rental=None,
+            transaction_type=RewardTransaction.Type.REDEEMED,
+            points=-100,
+            reason="Redeemed tx",
+        )
+
+        response = self.client.get(
+            "/api/rewards/customer/joao@example.com/history/?type=earned"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total_count"], 1)
+        self.assertEqual(response.data["transactions"][0]["type"], "earned")
+
+    def test_history_orders_ascending_by_date(self):
+        """Parametro ?order=asc retorna transacoes da mais antiga para a mais recente."""
+        tx1 = RewardTransaction.objects.create(
+            account=self.account,
+            rental=self.rental,
+            transaction_type=RewardTransaction.Type.EARNED,
+            points=50,
+            reason="Primeira",
+        )
+        tx2 = RewardTransaction.objects.create(
+            account=self.account,
+            rental=None,
+            transaction_type=RewardTransaction.Type.REDEEMED,
+            points=-50,
+            reason="Segunda",
+        )
+
+        response = self.client.get(
+            "/api/rewards/customer/joao@example.com/history/?order=asc"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["transactions"][0]["id"], tx1.id)
+        self.assertEqual(response.data["transactions"][1]["id"], tx2.id)
+
+    def test_history_paginates_results(self):
+        """Paginacao com page_size=1 e page=2 retorna a segunda transacao."""
+        RewardTransaction.objects.create(
+            account=self.account,
+            rental=self.rental,
+            transaction_type=RewardTransaction.Type.EARNED,
+            points=50,
+            reason="Tx 1",
+        )
+        RewardTransaction.objects.create(
+            account=self.account,
+            rental=None,
+            transaction_type=RewardTransaction.Type.REDEEMED,
+            points=-50,
+            reason="Tx 2",
+        )
+
+        response = self.client.get(
+            "/api/rewards/customer/joao@example.com/history/?page=2&page_size=1"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total_count"], 2)
+        self.assertEqual(response.data["page"], 2)
+        self.assertEqual(response.data["page_size"], 1)
+        self.assertEqual(len(response.data["transactions"]), 1)
+
+    def test_history_returns_empty_for_new_customer(self):
+        """Cliente sem transacoes retorna lista vazia."""
+        response = self.client.get(
+            "/api/rewards/customer/novo@example.com/history/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total_count"], 0)
+        self.assertEqual(response.data["transactions"], [])
+
+    def test_history_pagination_falls_back_on_invalid_parameters(self):
+        """Paginacao com parametros invalidos cai no bloco de excecao de fallback de pagina 1 e page_size 10."""
+        RewardTransaction.objects.create(
+            account=self.account,
+            rental=self.rental,
+            transaction_type=RewardTransaction.Type.EARNED,
+            points=50,
+            reason="Tx 1",
+        )
+        response = self.client.get(
+            "/api/rewards/customer/joao@example.com/history/?page=invalido&page_size=invalido"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["page"], 1)
+        self.assertEqual(response.data["page_size"], 10)
