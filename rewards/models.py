@@ -52,9 +52,13 @@ class RewardTransaction(models.Model):
         db_table = "reward_transactions"
         ordering = ["-created_at"]
         constraints = [
+            models.CheckConstraint(
+                check=~Q(transaction_type="earned") | Q(rental__isnull=False),
+                name="earned_tx_requires_rental",
+            ),
             models.UniqueConstraint(
-                fields=["account", "rental", "transaction_type"],
-                condition=Q(transaction_type="earned"),
+                fields=["account", "rental"],
+                condition=Q(transaction_type="earned", rental__isnull=False),
                 name="uniq_earned_tx_per_rental",
             )
         ]

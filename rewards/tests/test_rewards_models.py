@@ -68,3 +68,15 @@ class TestRewardsModels(TestCase):
                 points=235,
                 reason="Concessao duplicada",
             )
+
+    def test_requires_rental_for_earned_transaction(self):
+        account = CustomerRewardAccount.objects.create(customer_email="joao@example.com")
+
+        with self.assertRaises(IntegrityError):
+            RewardTransaction.objects.create(
+                account=account,
+                rental=None,
+                transaction_type=RewardTransaction.Type.EARNED,
+                points=100,
+                reason="Earned sem locacao",
+            )
