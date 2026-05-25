@@ -40,6 +40,57 @@ A integração com o fluxo de devolução de locação existente em `rentals/vie
 
 ---
 
+## 🛠️ Evolução do Desenvolvimento e Decisões por Tarefa (Tasks 0-9)
+
+Abaixo está o registro detalhado de todas as decisões tomadas durante a execução do roteiro de desenvolvimento, partindo do baseline até a entrega final:
+
+### Task 0: Preparação de Branch e Baseline
+*   **Decisão**: Criar um **Git Worktree** isolado apontando para a branch `feature/rewards-system`, permitindo manter a branch `main` limpa e intocada.
+*   **Resultado**: Estabelecemos o baseline inicial rodando a suíte de testes existente do app `rentals` e garantindo que nenhuma alteração local afetasse o repositório principal de trabalho do usuário.
+
+### Task 1: Estabilizar Base Existente
+*   **Decisão**: O cálculo de custo original do `rentals/views.py` possuía pequenas incoerências no uso de diárias. Corrigimos a lógica para computar rigorosamente `total_cost = car.daily_rate * days` aplicando os descontos progressivos (5% para 3+ dias, 10% para 7+ dias).
+*   **Resultado**: Padronização da rota de criação do DRF para aceitar com consistência a URL com barra final (`/api/rentals/create/`), garantindo compatibilidade com toda a documentação da API.
+
+### Task 2: Criação do App `rewards` com Schema Ledger + Snapshot
+*   **Decisão**: Projetar os modelos em `rewards/models.py`. Optamos por indexar o campo `customer_email` para otimização de consultas e aplicar constraints no banco de dados (`UniqueConstraint` e `CheckConstraint` em `RewardTransaction`).
+*   **Resultado**: Garantimos em nível de banco de dados que uma locação nunca receba transações duplicadas de acúmulo de pontos (evitando dupla contagem acidental de pontos).
+
+### Task 3: Implementar Calculadora de Pontos (Regras Mandatórias)
+*   **Decisão**: Isolar todas as regras matemáticas brutas em `RewardCalculatorService`. A calculadora foi projetada de forma pura, livre de acessos ou persistências diretas em banco de dados, facilitando a realização de testes unitários rápidos.
+*   **Resultado**: Implementamos com rigor a matemática:
+    *   Base: 10 pontos por dia.
+    *   Bônus por categoria de diária: Standard (diária R$300-R$499) ganha +5 pontos/dia; Premium (diária R$500+) ganha +10 pontos/dia.
+    *   Bônus por duração: 7+ dias ganha +50 pontos; 14+ dias ganha +150 pontos.
+    *   Pontualidade: Devolução na data ou antes ganha +25 pontos adicionais.
+
+### Task 4: Concessão Automática de Pontos no Retorno
+*   **Decisão**: Integrar síncronamente no final de `return_rental` (em `rentals/views.py`). O fluxo é executado dentro do bloco de transação do Django, garantindo que o carro seja marcado como disponível e os pontos creditados de forma atômica (tudo ou nada).
+*   **Resultado**: Caso ocorra alguma falha no crédito dos pontos, a devolução é desfeita (rollback) para manter a integridade total do sistema.
+
+### Task 5: Endpoint de Consulta de Saldo de Recompensas
+*   **Decisão**: Criar o endpoint `GET /api/rewards/customer/{customer_email}/`. Se o cliente for novo e não possuir conta de recompensas ainda, o sistema automaticamente cria a conta com saldo zero e tier Bronze (`get_or_create`), retornando HTTP 200 de forma amigável em vez de levantar erros HTTP 404.
+*   **Resultado**: Retorno limpo e consistente com os dados consolidados do cliente.
+
+### Task 6: Histórico de Transações, Tiers Dinâmicos e Admin
+*   **Decisão 1 (Histórico)**: Implementar `GET /api/rewards/customer/{customer_email}/history/` usando um serializador dedicado com formatação de data ISO-8601 explícita.
+*   **Decisão 2 (Tiers Dinâmicos)**: Atualizar de forma transparente o nível do cliente (`Bronze`, `Prata` ou `Ouro`) na própria concessão de pontos, baseando-se em `lifetime_points_earned`.
+*   **Decisão 3 (Django Admin)**: Configurar um painel elegante de administração para auditorias operacionais rápidas de saldos e transações de pontos.
+
+### Task 7: Resgate de Pontos, Multiplicadores e Paginação
+*   **Decisão 1 (Resgate)**: Implementar `POST /api/rewards/apply/` em `RewardRedemptionService` envelopado em transação atômica com `select_for_update()` para evitar condições de corrida (Double Spending). Enforcamos resgate mínimo e múltiplos de 100 pontos.
+*   **Decisão 2 (Multiplicadores)**: Prata multiplica ganhos em 1.25x e Ouro em 1.5x. O multiplicador é aplicado sobre o cálculo base final e truncado (`int`) para baixo, respeitando os cenários da documentação (235 pontos x 1.25 = 293 pontos).
+*   **Decisão 3 (Paginação & Filtros)**: Adicionar paginação amigável e filtragem de transações por tipo (`earned` ou `redeemed`) no histórico de pontos do cliente.
+
+### Task 8: Consolidação e Testes de Regressão
+*   **Decisão**: Rodar toda a suíte de testes agregada (25 testes) utilizando o interpretador virtual Python local (`.venv/bin/python manage.py test`).
+*   **Resultado**: Correção de uma asserção de teste que previa pontos incorretamente por desconsiderar a transição automática do multiplicador Prata para a segunda locação (o sistema de multiplicador de tiers está funcionando perfeitamente!). Garantimos 100% de sucesso nos testes.
+
+### Task 9: Preparação de Submissão e Commits
+*   **Decisão**: Limpeza de dados temporários e commit semântico incremental dividindo feature (`feat`) e documentação (`docs`) em Conventional Commits.
+
+---
+
 ## Estratégia de Testes
 
 Os testes cobrem exaustivamente todas as regras e casos extremos:
