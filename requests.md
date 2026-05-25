@@ -56,9 +56,9 @@ curl http://localhost:8000/api/rewards/customer/joao@example.com/
 curl http://localhost:8000/api/rewards/customer/joao@example.com/history/
 ```
 
-### Aplicar Pontos (Resgatar Desconto)
+### Resgatar Pontos (Desconto)
 ```bash
-curl -X POST http://localhost:8000/api/rewards/apply/ \
+curl -X POST http://localhost:8000/api/rewards/redemptions/ \
   -H "Content-Type: application/json" \
   -d '{
     "rental_id": 1,

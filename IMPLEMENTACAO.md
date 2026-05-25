@@ -52,7 +52,7 @@ O desenvolvimento foi executado de maneira incremental, seguindo a ordem natural
 *   **API de Consulta de Saldo**: Endpoint `GET /api/rewards/customer/{email}/` integrado ao DRF, tratando a auto-criação de contas para novos clientes de forma transparente.
 *   **Auditoria de Histórico e Configuração Admin**: Implementação do endpoint de histórico de transações com serializers adequados, e configuração do Django Admin para acompanhamento operacional do sistema.
 *   **Evolução Dinâmica de Tiers e Multiplicadores**: Implementação da atualização do nível do cliente (Bronze/Prata/Ouro) com base nos pontos totais acumulados ao longo da vida, aplicando os multiplicadores corretos (1.25x e 1.5x) nos ganhos subsequentes.
-*   **Serviço de Resgate de Pontos**: Desenvolvimento do endpoint `/api/rewards/apply/` em `RewardRedemptionService`, aplicando bloqueios pessimistas (`select_for_update()`) para evitar condições de corrida em concorrência intensa.
+*   **Serviço de Resgate de Pontos**: Desenvolvimento do endpoint `/api/rewards/redemptions/` em `RewardRedemptionService`, aplicando bloqueios pessimistas (`select_for_update()`) para evitar condições de corrida em concorrência intensa.
 *   **Verificação de Regressão e Commits**: Execução da suíte completa de testes (25 testes) e versionamento incremental semântico no Git.
 
 ---
@@ -91,7 +91,7 @@ curl "http://localhost:8000/api/rewards/customer/joao@example.com/history/?page=
 
 ### 4. Executar Teste Manual de Resgate
 ```bash
-curl -X POST http://localhost:8000/api/rewards/apply/ \
+curl -X POST http://localhost:8000/api/rewards/redemptions/ \
   -H "Content-Type: application/json" \
   -d '{
     "rental_id": 1,

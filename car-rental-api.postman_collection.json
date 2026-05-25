@@ -259,9 +259,9 @@
               "raw": "{\n  \"customer_email\": \"joao@email.com\",\n  \"rental_id\": 1,\n  \"points_to_redeem\": 100\n}"
             },
             "url": {
-              "raw": "{{base_url}}/api/rewards/apply/",
+              "raw": "{{base_url}}/api/rewards/redemptions/",
               "host": ["{{base_url}}"],
-              "path": ["api", "rewards", "apply", ""]
+              "path": ["api", "rewards", "redemptions", ""]
             }
           },
           "response": [

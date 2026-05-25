@@ -57,7 +57,7 @@ A API estará disponível em `http://localhost:8000/api/`
 - `GET /api/stats/` - Obter estatísticas de locações
 - `GET /api/rewards/customer/{email}/` - Obter saldo de recompensas do cliente
 - `GET /api/rewards/customer/{email}/history/` - Obter histórico de transações de recompensas do cliente
-- `POST /api/rewards/apply/` - Resgatar pontos para desconto em locação
+- `POST /api/rewards/redemptions/` - Resgatar pontos para desconto em locação
 
 ### Painel Admin
 
