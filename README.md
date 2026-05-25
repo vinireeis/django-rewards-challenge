@@ -55,6 +55,9 @@ A API estará disponível em `http://localhost:8000/api/`
 - `GET /api/rentals/` - Listar todas as locações
 - `GET /api/rentals/customer/{email}/` - Obter locações por email do cliente
 - `GET /api/stats/` - Obter estatísticas de locações
+- `GET /api/rewards/customer/{email}/` - Obter saldo de recompensas do cliente
+- `GET /api/rewards/customer/{email}/history/` - Obter histórico de transações de recompensas do cliente
+- `POST /api/rewards/apply/` - Resgatar pontos para desconto em locação
 
 ### Painel Admin
 
@@ -64,7 +67,7 @@ Acesse o painel admin do Django em `http://localhost:8000/admin/`
 
 Da raiz do projeto:
 ```bash
-python manage.py test rentals
+python manage.py test rentals rewards
 ```
 
 Ou com pytest:
@@ -74,7 +77,7 @@ pytest
 
 Com Docker:
 ```bash
-docker-compose exec web python manage.py test rentals
+docker-compose exec web python manage.py test rentals rewards
 ```
 
 ## Estrutura do Projeto

@@ -44,6 +44,29 @@ curl http://localhost:8000/api/rentals/
 curl http://localhost:8000/api/stats/
 ```
 
+## Sistema de Recompensas (Rewards)
+
+### Obter Saldo de Recompensas do Cliente
+```bash
+curl http://localhost:8000/api/rewards/customer/joao@example.com/
+```
+
+### Obter Histórico de Transações de Pontos
+```bash
+curl http://localhost:8000/api/rewards/customer/joao@example.com/history/
+```
+
+### Aplicar Pontos (Resgatar Desconto)
+```bash
+curl -X POST http://localhost:8000/api/rewards/apply/ \
+  -H "Content-Type: application/json" \
+  -d '{
+    "rental_id": 1,
+    "customer_email": "joao@example.com",
+    "points_to_redeem": 200
+  }'
+```
+
 ## Usando Python requests
 
 ```python
