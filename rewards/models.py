@@ -3,6 +3,11 @@ from django.db.models import Q
 
 
 class CustomerRewardAccount(models.Model):
+    """Conta de recompensas do cliente com saldo consolidado e nivel de fidelidade."""
+
+    SILVER_THRESHOLD = 500
+    GOLD_THRESHOLD = 1000
+
     class Tier(models.TextChoices):
         BRONZE = "bronze", "Bronze"
         SILVER = "silver", "Silver"
@@ -24,8 +29,28 @@ class CustomerRewardAccount(models.Model):
     def __str__(self):
         return f"{self.customer_email} ({self.total_points})"
 
+    def update_tier(self):
+        """Recalcula o tier com base no total de pontos ganhos ao longo da vida."""
+        if self.lifetime_points_earned >= self.GOLD_THRESHOLD:
+            self.tier = self.Tier.GOLD
+        elif self.lifetime_points_earned >= self.SILVER_THRESHOLD:
+            self.tier = self.Tier.SILVER
+        else:
+            self.tier = self.Tier.BRONZE
+
+    @property
+    def points_to_next_tier(self) -> int:
+        """Calcula quantos pontos faltam para atingir o proximo nivel."""
+        if self.tier == self.Tier.BRONZE:
+            return max(0, self.SILVER_THRESHOLD - self.lifetime_points_earned)
+        if self.tier == self.Tier.SILVER:
+            return max(0, self.GOLD_THRESHOLD - self.lifetime_points_earned)
+        return 0
+
 
 class RewardTransaction(models.Model):
+    """Registro imutavel de transacao de pontos (ledger) vinculado a uma conta."""
+
     class Type(models.TextChoices):
         EARNED = "earned", "Earned"
         REDEEMED = "redeemed", "Redeemed"
