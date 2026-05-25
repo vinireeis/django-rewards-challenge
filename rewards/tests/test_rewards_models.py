@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.db import IntegrityError
+from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 
 from rentals.models import Car, Rental
@@ -80,3 +81,16 @@ class TestRewardsModels(TestCase):
                 points=100,
                 reason="Earned sem locacao",
             )
+
+    def test_prevents_deleting_rental_with_earned_transaction(self):
+        account = CustomerRewardAccount.objects.create(customer_email="joao@example.com")
+        RewardTransaction.objects.create(
+            account=account,
+            rental=self.rental,
+            transaction_type=RewardTransaction.Type.EARNED,
+            points=235,
+            reason="Concessao valida",
+        )
+
+        with self.assertRaises(ProtectedError):
+            self.rental.delete()

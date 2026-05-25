@@ -38,7 +38,7 @@ class RewardTransaction(models.Model):
     )
     rental = models.ForeignKey(
         "rentals.Rental",
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="reward_transactions",
