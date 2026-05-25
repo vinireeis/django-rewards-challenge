@@ -4,4 +4,6 @@ from rewards import views
 
 urlpatterns = [
     path("rewards/customer/<str:customer_email>/", views.customer_rewards, name="customer_rewards"),
+    path("rewards/customer/<str:customer_email>/history/", views.customer_history, name="customer_history"),
+    path("rewards/apply/", views.apply_rewards, name="apply_rewards"),
 ]
