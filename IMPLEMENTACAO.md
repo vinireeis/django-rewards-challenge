@@ -40,54 +40,20 @@ A integração com o fluxo de devolução de locação existente em `rentals/vie
 
 ---
 
-## 🛠️ Evolução do Desenvolvimento e Decisões por Tarefa (Tasks 0-9)
+## 🛠️ Evolução do Desenvolvimento
 
-Abaixo está o registro detalhado de cada etapa do desenvolvimento, partindo do baseline até a entrega final:
+O desenvolvimento foi executado de maneira incremental, seguindo a ordem natural de dependências do sistema para garantir estabilidade e testes a cada etapa:
 
-### Task 0: Preparação de Branch e Baseline
-*   **Decisão**: Criação de um **Git Worktree** isolado apontando para a branch `feature/rewards-system`, permitindo manter a branch `main` limpa e intocada.
-*   **Resultado**: Estabeleci o baseline inicial rodando a suíte de testes existente do app `rentals` e garantindo que nenhuma alteração local afetasse o repositório principal de trabalho.
-
-### Task 1: Estabilizar Base Existente
-*   **Decisão**: O cálculo de custo original do `rentals/views.py` possuía pequenas incoerências no uso de diárias. Corrigi a lógica para computar rigorosamente `total_cost = car.daily_rate * days` aplicando os descontos progressivos (5% para 3+ dias, 10% para 7+ dias).
-*   **Resultado**: Padronização da rota de criação do DRF para aceitar com consistência a URL com barra final (`/api/rentals/create/`), garantindo compatibilidade com toda a documentação da API.
-
-### Task 2: Criação do App `rewards` com Schema Ledger + Snapshot
-*   **Decisão**: Desenho dos modelos em `rewards/models.py`. Optei por indexar o campo `customer_email` para otimização de consultas e aplicar constraints no banco de dados (`UniqueConstraint` e `CheckConstraint` em `RewardTransaction`).
-*   **Resultado**: Ficou garantido em nível de banco de dados que uma locação nunca receba transações duplicadas de acúmulo de pontos (evitando dupla contagem acidental de pontos).
-
-### Task 3: Implementar Calculadora de Pontos (Regras Mandatórias)
-*   **Decisão**: Isolamento de toda a regra matemática em `RewardCalculatorService`. A calculadora foi projetada de forma pura, livre de acessos ou persistências diretas em banco de dados, facilitando a realização de testes unitários rápidos.
-*   **Resultado**: A lógica implementada cobre:
-    *   Base: 10 pontos por dia.
-    *   Bônus por categoria de diária: Standard (diária R$300-R$499) ganha +5 pontos/dia; Premium (diária R$500+) ganha +10 pontos/dia.
-    *   Bônus por duração: 7+ dias ganha +50 pontos; 14+ dias ganha +150 pontos.
-    *   Pontualidade: Devolução na data ou antes ganha +25 pontos adicionais.
-
-### Task 4: Concessão Automática de Pontos no Retorno
-*   **Decisão**: Integração síncrona no final de `return_rental` (em `rentals/views.py`). O fluxo é executado dentro do bloco de transação do Django, garantindo que o carro seja marcado como disponível e os pontos creditados de forma atômica (tudo ou nada).
-*   **Resultado**: Caso ocorra alguma falha no crédito dos pontos, a devolução é desfeita (rollback) para manter a integridade total do sistema.
-
-### Task 5: Endpoint de Consulta de Saldo de Recompensas
-*   **Decisão**: Criação do endpoint `GET /api/rewards/customer/{customer_email}/`. Se o cliente for novo e não possuir conta de recompensas ainda, o sistema automaticamente cria a conta com saldo zero e tier Bronze (`get_or_create`), retornando HTTP 200 de forma amigável em vez de levantar erros HTTP 404.
-*   **Resultado**: Retorno limpo e consistente com os dados consolidados do cliente.
-
-### Task 6: Histórico de Transações, Tiers Dinâmicos e Admin
-*   **Decisão 1 (Histórico)**: Implementação do endpoint `GET /api/rewards/customer/{customer_email}/history/` usando um serializador dedicado com formatação de data ISO-8601 explícita.
-*   **Decisão 2 (Tiers Dinâmicos)**: Atualização do nível do cliente (`Bronze`, `Prata` ou `Ouro`) na própria concessão de pontos, baseando-se em `lifetime_points_earned`.
-*   **Decisão 3 (Django Admin)**: Configuração do painel administrativo para auditorias operacionais rápidas de saldos e transações de pontos.
-
-### Task 7: Resgate de Pontos, Multiplicadores e Paginação
-*   **Decisão 1 (Resgate)**: Implementação do endpoint `POST /api/rewards/apply/` em `RewardRedemptionService` envelopado em transação atômica com `select_for_update()` para evitar condições de corrida (Double Spending). Enforcei resgate mínimo e múltiplos de 100 pontos.
-*   **Decisão 2 (Multiplicadores)**: Configuração dos multiplicadores (Prata = 1.25x, Ouro = 1.5x) aplicados sobre o cálculo base final e truncados (`int`) para baixo, respeitando os cenários da documentação (235 pontos x 1.25 = 293 pontos).
-*   **Decisão 3 (Paginação & Filtros)**: Paginação amigável e filtragem de transações por tipo (`earned` ou `redeemed`) no histórico de pontos do cliente.
-
-### Task 8: Consolidação e Testes de Regressão
-*   **Decisão**: Execução da suíte completa de testes agregada (25 testes) utilizando o interpretador virtual Python local (`.venv/bin/python manage.py test`).
-*   **Resultado**: Correção de uma asserção de teste que previa pontos incorretamente por desconsiderar a transição do multiplicador Prata para a segunda locação (o sistema de multiplicador de tiers está funcionando perfeitamente!). Ficou garantido 100% de sucesso nos testes.
-
-### Task 9: Preparação de Submissão e Commits
-*   **Decisão**: Limpeza de metadados temporários locais e commits semânticos incrementais dividindo feature (`feat`) e documentação (`docs`) em Conventional Commits.
+*   **Isolamento do Ambiente (Git Worktree)**: Configuração de um ambiente de trabalho separado apontando para a branch `feature/rewards-system`, mantendo a branch `main` limpa e isolada de regressões.
+*   **Ajustes de Custo no Rentals**: Correção na lógica de cálculo de preço e desconto de locações em `rentals/views.py`, e padronização da rota de criação do DRF.
+*   **Esquema de Dados Inicial**: Desenho e criação dos modelos em `rewards/models.py`, aplicando constraints de banco de dados (`UniqueConstraint`, `CheckConstraint`) contra transações duplicadas de pontos na mesma locação.
+*   **Serviço de Cálculo de Pontos**: Desenvolvimento isolado de toda a lógica matemática em `RewardCalculatorService`, facilitando testes unitários rápidos sem necessidade de acesso ao banco de dados.
+*   **Mecanismo de Crédito Automático**: Integração transacional em `return_rental` garantindo que o acúmulo de pontos ocorra imediatamente no retorno da locação de forma idempotente e atômica.
+*   **API de Consulta de Saldo**: Endpoint `GET /api/rewards/customer/{email}/` integrado ao DRF, tratando a auto-criação de contas para novos clientes de forma transparente.
+*   **Auditoria de Histórico e Configuração Admin**: Implementação do endpoint de histórico de transações com serializers adequados, e configuração do Django Admin para acompanhamento operacional do sistema.
+*   **Evolução Dinâmica de Tiers e Multiplicadores**: Implementação da atualização do nível do cliente (Bronze/Prata/Ouro) com base nos pontos totais acumulados ao longo da vida, aplicando os multiplicadores corretos (1.25x e 1.5x) nos ganhos subsequentes.
+*   **Serviço de Resgate de Pontos**: Desenvolvimento do endpoint `/api/rewards/apply/` em `RewardRedemptionService`, aplicando bloqueios pessimistas (`select_for_update()`) para evitar condições de corrida em concorrência intensa.
+*   **Verificação de Regressão e Commits**: Execução da suíte completa de testes (25 testes) e versionamento incremental semântico no Git.
 
 ---
 
