@@ -8,7 +8,7 @@ from rewards.serializers import (
     RedemptionInputSerializer,
     RewardTransactionSerializer,
 )
-from rewards.services import RewardRedemptionService
+from rewards.services import RewardRedemptionService, RewardExporterService
 
 
 @api_view(["GET"])
@@ -111,3 +111,12 @@ def _resolve_error_status(message: str) -> int:
     if any(phrase in message for phrase in not_found_phrases):
         return status.HTTP_404_NOT_FOUND
     return status.HTTP_400_BAD_REQUEST
+
+
+@api_view(["GET"])
+def export_customer_history(request, customer_email):
+    """Exporta o historico de transacoes de recompensas do cliente em formato CSV."""
+    try:
+        return RewardExporterService.export_history_to_csv(customer_email)
+    except ValueError as e:
+        return Response({"error": str(e)}, status=status.HTTP_404_NOT_FOUND)

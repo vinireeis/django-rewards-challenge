@@ -252,3 +252,33 @@ class TestCustomerRewardsAPI(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["page"], 1)
         self.assertEqual(response.data["page_size"], 10)
+
+    def test_export_history_succeeds_as_csv(self):
+        """Exportacao de historico em CSV retorna 200 OK com cabeçalhos e registros corretos."""
+        RewardTransaction.objects.create(
+            account=self.account,
+            rental=self.rental,
+            transaction_type=RewardTransaction.Type.EARNED,
+            points=50,
+            reason="Primeira transacao",
+        )
+        response = self.client.get(
+            "/api/rewards/customer/joao@example.com/history/export/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/csv")
+        self.assertIn("attachment", response["Content-Disposition"])
+        self.assertIn("rewards_history_joao@example.com.csv", response["Content-Disposition"])
+
+        content = response.content.decode("utf-8")
+        self.assertIn("ID,Tipo,Pontos,Motivo,ID Locacao,Data", content)
+        self.assertIn("earned,50,Primeira transacao", content)
+
+    def test_export_history_fails_for_non_existent_customer(self):
+        """Exportacao de historico falha com 404 para cliente nao cadastrado."""
+        response = self.client.get(
+            "/api/rewards/customer/inexistente@example.com/history/export/"
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("error", response.data)

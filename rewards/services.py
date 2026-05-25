@@ -1,7 +1,9 @@
+import csv
 from decimal import Decimal
 from typing import Tuple
 
 from django.db import transaction
+from django.http import HttpResponse
 
 from rentals.models import Rental
 from rewards.models import CustomerRewardAccount, RewardTransaction
@@ -244,3 +246,33 @@ class RewardRedemptionService:
             raise ValueError(
                 f"Saldo de pontos insuficiente. Saldo atual: {account.total_points}."
             )
+
+
+class RewardExporterService:
+    """Servico para exportacao de dados de recompensas em diferentes formatos."""
+
+    @classmethod
+    def export_history_to_csv(cls, customer_email: str) -> HttpResponse:
+        """Gera um arquivo CSV com o historico de transacoes de recompensas do cliente."""
+        account = CustomerRewardAccount.objects.filter(customer_email=customer_email).first()
+        if not account:
+            raise ValueError("Conta de recompensas nao encontrada para o cliente informado.")
+
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = f'attachment; filename="rewards_history_{customer_email}.csv"'
+
+        writer = csv.writer(response)
+        writer.writerow(["ID", "Tipo", "Pontos", "Motivo", "ID Locacao", "Data"])
+
+        transactions = account.transactions.all().order_by("-created_at")
+        for tx in transactions:
+            writer.writerow([
+                tx.id,
+                tx.transaction_type,
+                tx.points,
+                tx.reason,
+                tx.rental_id or "",
+                tx.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            ])
+
+        return response
