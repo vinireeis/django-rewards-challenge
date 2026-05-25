@@ -30,6 +30,7 @@ O código foi inteiramente isolado no app Django `rewards`, promovendo um desaco
     *   `RewardCalculatorService`: Classe de serviço pura com métodos estáticos focados unicamente nas regras matemáticas de cálculo de pontos, incluindo regras de duração, pontualidade, bônus por categoria de carro e o multiplicador dinâmico de tier com arredondamento correto.
     *   `RewardLedgerService`: Gerencia os fluxos transacionais de persistência de concessão de pontos, atuando de forma idempotente e atômica.
     *   `RewardRedemptionService`: Encapsula a lógica de negócio do resgate de pontos para aplicação de descontos em locações, validando regras de múltiplos de 100 pontos, mínimo de resgate, saldo suficiente e consistência da conta.
+    *   `RewardExporterService`: Serviço desacoplado responsável por converter e estruturar o histórico de transações em formato de arquivo CSV para downloads.
 *   **Segurança e Concorrência**:
     *   Utilizei `select_for_update()` nas operações sobre a conta do cliente para bloquear registros de forma pessimista durante as transações atômicas de ganho e resgate. Isso evita condições de corrida em concorrências intensas de resgate.
 
@@ -53,17 +54,21 @@ O desenvolvimento foi executado de maneira incremental, seguindo a ordem natural
 *   **Auditoria de Histórico e Configuração Admin**: Implementação do endpoint de histórico de transações com serializers adequados, e configuração do Django Admin para acompanhamento operacional do sistema.
 *   **Evolução Dinâmica de Tiers e Multiplicadores**: Implementação da atualização do nível do cliente (Bronze/Prata/Ouro) com base nos pontos totais acumulados ao longo da vida, aplicando os multiplicadores corretos (1.25x e 1.5x) nos ganhos subsequentes.
 *   **Serviço de Resgate de Pontos**: Desenvolvimento do endpoint `/api/rewards/redemptions/` em `RewardRedemptionService`, aplicando bloqueios pessimistas (`select_for_update()`) para evitar condições de corrida em concorrência intensa.
-*   **Verificação de Regressão e Commits**: Execução da suíte completa de testes (25 testes) e versionamento incremental semântico no Git.
+*   **Exportação de Histórico (CSV)**: Desenvolvimento do endpoint de exportação de dados com conversão do histórico para download automático de arquivos CSV.
+*   **Refatoração de Clean Code e Testes**: Limpeza completa de linting PEP 8 (0 erros no Flake8), documentação exaustiva com docstrings em todas as classes/métodos, centralização de testes na raiz em estilo funcional Pytest com fixtures, e aumento de cobertura para **100%** de linhas cobertas (44 testes).
 
 ---
 
-## Estratégia de Testes
+## 🧪 Estratégia de Testes (Cobertura 100%)
+
+A suíte de testes foi inteiramente modernizada para o padrão funcional do **Pytest**, utilizando fixtures centralizadas no arquivo `tests/conftest.py` para evitar código duplicado de setup. Todos os testes residem na pasta raiz `tests/`.
 
 Os testes cobrem os seguintes cenários:
 1.  **Testes de Calculadora (`test_rewards_calculator.py`)**: Validações detalhadas do cálculo de pontos base, adicionais diários de carros Standard/Premium, bônus de duração (7+ e 14+ dias), bônus de pontualidade e multiplicadores por nível (Bronze, Prata, Ouro).
 2.  **Testes de Integração de Retorno (`test_rewards_integration_return.py`)**: Verifica se ao devolver uma locação os pontos são gerados automaticamente e se a idempotência bloqueia novas tentativas duplicadas.
-3.  **Testes da API de Recompensas (`test_rewards_api.py`)**: Valida o saldo consolidado, cálculo dinâmico de `points_to_next_tier`, listagem ordenada do histórico e transição dinâmica de categorias (Bronze -> Prata -> Ouro) com base em pontos totais ganhos ao longo da vida.
-4.  **Testes de Resgate (`test_rewards_redemption.py`)**: Verifica restrições do fluxo `apply/` (mínimo de 100 pontos, múltiplos de 100, saldo suficiente, locações inválidas ou de e-mails incorretos).
+3.  **Testes da API de Recompensas (`test_rewards_api.py`)**: Valida o saldo de saldo consolidado, cálculo dinâmico de `points_to_next_tier`, paginação/ordenação/filtragem no histórico de transações de pontos, e geração do arquivo CSV de exportação.
+4.  **Testes de Resgate (`test_rewards_redemption.py`)**: Verifica restrições do fluxo `/redemptions/` (mínimo de 100 pontos, múltiplos de 100, saldo suficiente, locações inválidas, e-mails incorretos, pontos nulos ou negativos).
+5.  **Testes de Modelos (`test_rewards_models.py`)**: Cobre as restrições (`Constraints`), integridade relacional de exclusão e métodos de representação textual dos modelos.
 
 ---
 
@@ -77,7 +82,7 @@ python manage.py migrate
 
 ### 2. Executar Testes
 ```bash
-pytest rewards -v
+pytest -v
 ```
 
 ### 3. Executar Teste Manual de Saldo e Histórico
@@ -100,6 +105,11 @@ curl -X POST http://localhost:8000/api/rewards/redemptions/ \
   }'
 ```
 
+### 5. Executar Exportação em CSV
+```bash
+curl http://localhost:8000/api/rewards/customer/joao@example.com/history/export/
+```
+
 ---
 
 ## Suposições (Assumptions)
@@ -112,8 +122,7 @@ curl -X POST http://localhost:8000/api/rewards/redemptions/ \
 
 ## Melhorias com Mais Tempo
 
-*   **Notificações em Tempo Real**: Adição de disparos de sinais (Django Signals) ou webhooks assíncronos ao mudar de nível ou realizar resgates de pontos.
-*   **Exportação do Histórico**: Implementar endpoints específicos para download de extrato em PDF/CSV.
+*   **Notificações em Tempo Real**: Adição de disparos de sinais (Django Signals/Celery task) ou webhooks assíncronos ao mudar de nível ou realizar resgates de pontos.
 *   **Resiliência contra Fraude**: Adicionar limites máximos diários de resgate por conta.
 
 ---
