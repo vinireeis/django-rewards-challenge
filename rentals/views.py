@@ -6,7 +6,6 @@ from django.utils import timezone
 from datetime import timedelta
 from decimal import Decimal
 
-from .models import Car, Rental
 from .serializers import CarSerializer, RentalSerializer, RentalCreateSerializer
 from . import database
 from rewards.services import RewardLedgerService
@@ -30,7 +29,7 @@ def get_car(request, car_id):
     car = database.get_car_by_id(car_id)
     if car is None:
         return Response({"error": "Car not found"}, status=status.HTTP_404_NOT_FOUND)
-    
+
     serializer = CarSerializer(car)
     return Response(serializer.data)
 
@@ -41,35 +40,35 @@ def create_rental(request):
     Criar uma nova locação
     """
     serializer = RentalCreateSerializer(data=request.data)
-    
+
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-    
+
     data = serializer.validated_data
     car_id = data['car_id']
     days = data['days']
-    
+
     # Encontrar carro
     car = database.get_car_by_id(car_id)
     if car is None:
         return Response({"error": "Car not found"}, status=status.HTTP_404_NOT_FOUND)
-    
-    if car.available == False:
+
+    if not car.available:
         return Response({"error": "Car is not available"}, status=status.HTTP_400_BAD_REQUEST)
-    
+
     # Calcular custo
     total_cost = car.daily_rate * days
-    
-    # Aplicar desconto 
+
+    # Aplicar desconto
     if days > 7:
         total_cost = total_cost - (total_cost * Decimal("0.10"))
     elif days > 3:
         total_cost = total_cost - (total_cost * Decimal("0.05"))
-    
+
     # Criar locação
     start_date = timezone.now()
     end_date = start_date + timedelta(days=days)
-    
+
     rental = database.create_rental(
         car_id=car_id,
         customer_name=data['customer_name'],
@@ -78,11 +77,11 @@ def create_rental(request):
         end_date=end_date,
         total_cost=Decimal(str(total_cost))
     )
-    
+
     # Marcar carro como indisponível
     car.available = False
     database.update_car(car)
-    
+
     rental_serializer = RentalSerializer(rental)
     return Response(rental_serializer.data, status=status.HTTP_201_CREATED)
 
@@ -90,13 +89,13 @@ def create_rental(request):
 @api_view(['POST'])
 def return_rental(request, rental_id):
     rental = database.get_rental_by_id(rental_id)
-    
+
     if rental is None:
         return Response({"error": "Rental not found"}, status=status.HTTP_404_NOT_FOUND)
-    
-    if rental.returned == True:
+
+    if rental.returned:
         return Response({"error": "Car already returned"}, status=status.HTTP_400_BAD_REQUEST)
-    
+
     with transaction.atomic():
         # Marcar como retornado
         rental.returned = True
@@ -106,8 +105,8 @@ def return_rental(request, rental_id):
         if rental.actual_return_date > rental.end_date:
             late_days = (rental.actual_return_date - rental.end_date).days
             car = rental.car
-            late_fee = float(car.daily_rate) * late_days * 1.5
-            rental.late_fee = Decimal(str(late_fee))
+            late_fee = car.daily_rate * late_days * Decimal("1.5")
+            rental.late_fee = late_fee
             rental.total_cost = rental.total_cost + rental.late_fee
 
         database.update_rental(rental)
@@ -118,7 +117,7 @@ def return_rental(request, rental_id):
         database.update_car(car)
 
         RewardLedgerService.grant_points_for_rental_return(rental)
-    
+
     serializer = RentalSerializer(rental)
     return Response({
         "message": "Car returned successfully",
